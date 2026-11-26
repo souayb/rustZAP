@@ -229,3 +229,39 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+
+  # ── npm: publish the `rustzap` wrapper (npm/) whose postinstall downloads the
+  # assets published above. Skipped (not failed) when NPM_TOKEN is not set. ──
+  npm:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - if: env.NPM_TOKEN == ''
+        run: echo "::notice::NPM_TOKEN secret not set — skipping npm publish."
+      - if: env.NPM_TOKEN != ''
+        uses: actions/checkout@v4
+      - if: env.NPM_TOKEN != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: https://registry.npmjs.org
+      - name: Stamp npm/package.json with the Cargo.toml version
+        if: env.NPM_TOKEN != ''
+        working-directory: npm
+        run: |
+          set -euo pipefail
+          V="$(bash ../scripts/packaging/version.sh)"
+          [ "$V" = "${{ needs.version.outputs.version }}" ] || { echo "::error::version drift"; exit 1; }
+          npm version "$V" --no-git-tag-version --allow-same-version
+          [ "$(node -p 'require("./package.json").version')" = "$V" ] || { echo "::error::npm/package.json is not $V"; exit 1; }
+          node --test
+      - if: env.NPM_TOKEN != ''
+        working-directory: npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

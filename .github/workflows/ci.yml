@@ -45,6 +45,17 @@ jobs:
       - run: npm run compile
       - run: npm test
 
+  npm-installer:
+    name: npm installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+      - run: node --test
+        working-directory: npm
+
   isolated-environment:
     name: full Kali environment (Linux amd64)
     runs-on: ubuntu-latest
