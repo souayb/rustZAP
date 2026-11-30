@@ -52,9 +52,13 @@ function shouldSkip(env) {
 
 // Expected hash for `asset` from SHA256SUMS text ("<hash>  <name>" lines), or null.
 function parseSums(text, asset) {
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/.exec(line);
-    if (m && m[2] === asset) return m[1].toLowerCase();
+  // Plain slicing, no backtracking regex: the text comes from the network.
+  for (const line of text.split('\n')) {
+    const hash = line.slice(0, 64);
+    const rest = line.slice(64);
+    if (!/^[0-9a-fA-F]{64}$/.test(hash) || rest === rest.trimStart()) continue;
+    const name = rest.trim();
+    if ((name.startsWith('*') ? name.slice(1) : name) === asset) return hash.toLowerCase();
   }
   return null;
 }
